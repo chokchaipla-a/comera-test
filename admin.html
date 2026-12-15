@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Photobooth Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="content" id="login" hidden>
+  <form class="card" id="loginForm" style="max-width:420px;margin:10vh auto">
+    <h2>เข้าสู่ระบบ Admin</h2>
+    <div class="line local-only"><input id="user" value="admin" autocomplete="username" aria-label="ชื่อผู้ใช้"></div>
+    <div class="line"><input id="pass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required>
+      <button class="gold">เข้าสู่ระบบ</button></div>
+    <div class="bad" id="loginError"></div>
+  </form>
+</div>
+
+<div class="content" id="change" hidden>
+  <form class="card" id="changeForm">
+    <h2>ตั้งรหัสผ่านใหม่</h2>
+    <p>ต้องเปลี่ยนรหัสผ่านเริ่มต้นก่อนใช้งาน (อย่างน้อย 8 ตัว)</p>
+    <div class="line"><input id="oldPass" type="password" placeholder="รหัสผ่านเดิม" required>
+      <input id="newPass" type="password" placeholder="รหัสผ่านใหม่" minlength="8" required>
+      <input id="newPass2" type="password" placeholder="พิมพ์อีกครั้ง" minlength="8" required>
+      <button class="gold">บันทึก</button></div>
+    <div class="bad" id="changeError"></div>
+  </form>
+</div>
+
+<div class="shell" id="app" hidden>
+  <nav class="side">
+    <span class="brand">RSBS</span>
+    <button data-tab="overview">ภาพรวม</button>
+    <button data-tab="photos">รูปและการปริ้น</button>
+    <button data-tab="shoot">โหมดช่างภาพ</button>
+    <button data-tab="events">งาน</button>
+    <button data-tab="templates">Template</button>
+    <button data-tab="ready">ตรวจความพร้อม</button>
+    <button data-tab="settings" class="local-only">ตั้งค่า</button>
+    <button id="logout">ออกจากระบบ</button>
+  </nav>
+  <main class="content">
+    <div class="head"><h1 id="title"></h1><div class="chips" id="chips"></div></div>
+
+    <section data-page="overview"><div class="stats" id="stats"></div></section>
+
+    <section data-page="photos" hidden>
+      <div class="line">
+        <label class="field">งาน<select id="photoEvent"></select></label>
+        <label class="field">ค้นรหัส<input id="photoCode" placeholder="RSBS-"></label>
+        <label class="field">แสดง<select id="photoKind"><option value="main">ภาพหลัก</option><option value="all">ทุกไฟล์</option><option value="none">ยังไม่มีรหัส</option></select></label>
+        <button id="photoSearch">ค้นหา</button>
+      </div>
+      <div class="grid" id="photoGrid"></div>
+      <div class="line" style="margin-top:12px"><button class="alt" id="more">โหลดเพิ่ม</button></div>
+      <div class="card"><h2>คิวปริ้น</h2><div class="scroll"><table id="jobs"></table></div></div>
+    </section>
+
+    <section data-page="shoot" hidden>
+      <div class="line"><button data-mode="booth">ใช้กล้องกับตู้ถ่าย</button><button data-mode="photographer">ใช้กล้องกับช่างภาพ</button></div>
+      <div class="photo-mode" id="phPanel" hidden>
+        <div class="live">
+          <img id="phLive" alt="ภาพสดจากกล้อง" class="local-only">
+          <div class="mute">กดปุ่มถ่าย หรือกดชัตเตอร์ที่กล้องก็ได้</div>
+          <button class="gold" id="phShoot" style="min-height:64px;font-size:22px">ถ่าย</button>
+        </div>
+        <div class="card set">
+          <h2 id="setCount"></h2>
+          <div class="thumbs" id="setThumbs"></div>
+          <label class="field">แขกมีรหัสอยู่แล้ว (ไม่บังคับ)<input id="oldCode" placeholder="RSBS-"></label>
+          <div class="line" style="margin-top:12px"><button id="phFinish">จบชุด ออกรหัสให้แขก</button><button class="alt" id="phCancel">ยกเลิกชุดนี้</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-page="events" hidden>
+      <div class="card">
+        <div class="line">
+          <label class="field">เลือกงาน<select id="eventSelect"></select></label>
+          <label class="field">ชื่องาน<input id="eventName" maxlength="80"></label>
+          <label class="field">วันที่<input id="eventDate" type="date"></label>
+          <label class="field">กรอบ 2×6<select id="eventStrip"></select></label>
+          <label class="field">กรอบ 4×6<select id="eventSheet"></select></label>
+        </div>
+        <div class="line"><button class="gold" id="eventSave">บันทึก</button><button class="alt" id="eventActive"></button>
+          <label class="field local-only">ภาพประจำงาน (หน้าต้อนรับ)<input type="file" id="eventCover" accept="image/*"></label></div>
+      </div>
+      <div class="card"><h2>รหัสที่ออกแล้ว</h2><div class="scroll"><table id="codes"></table></div></div>
+    </section>
+
+    <section data-page="templates" hidden>
+      <div class="card">
+        <div class="line">
+          <label class="field">Template<select id="tplSelect"></select></label>
+          <label class="field">ชื่อ<input id="tplName" maxlength="60"></label>
+          <button class="gold" id="tplSave">บันทึก</button>
+          <button class="alt" id="tplCopy">คัดลอกเป็นอันใหม่</button>
+        </div>
+        <div class="editor">
+          <div class="stage" id="stage"></div>
+          <div>
+            <div class="line">
+              <label class="field">สีพื้น<input type="color" id="tplBg"></label>
+              <label class="field">สีตัวอักษร<input type="color" id="tplColor"></label>
+              <label class="field">ขนาดชื่องาน<input type="number" id="tplSize" min="16" max="200"></label>
+              <label class="field">ชื่องาน<span><input type="checkbox" id="tplShowTitle"> แสดง</span></label>
+            </div>
+            <div class="line local-only"><label class="field">กรอบ PNG โปร่งใส <span id="tplDim"></span><input type="file" id="tplFrame" accept="image/png"></label></div>
+            <div class="line"><button class="alt" id="tplNoFrame">เอากรอบออก</button></div>
+            <p>ลากช่องรูปเพื่อย้าย ลากมุมขวาล่างเพื่อปรับขนาด<br>รหัสอยู่กึ่งกลางล่างสุดเสมอ</p>
+          </div>
+          <img id="tplPreview" alt="ตัวอย่างภาพจริง" style="max-height:440px;max-width:100%">
+        </div>
+      </div>
+    </section>
+
+    <section data-page="ready" hidden>
+      <div class="card"><h2>ตรวจก่อนเริ่มงาน</h2><table id="checks"></table>
+        <div class="line" style="margin-top:12px"><button class="gold" id="recheck">ตรวจอีกครั้ง</button></div></div>
+    </section>
+
+    <section data-page="settings" hidden>
+      <div class="card">
+        <h2>อุปกรณ์</h2>
+        <div class="line">
+          <label class="field">กล้อง<select id="set_camera"><option value="digicam">Canon 60D ผ่าน digiCamControl</option><option value="sim">กล้องจำลอง (ทดสอบ)</option></select></label>
+          <label class="field">ที่อยู่ digiCamControl<input id="set_digicam_url"></label>
+          <label class="field">เครื่องปริ้น<select id="set_printer"></select></label>
+          <label class="field">Strip 2×6<span><input type="checkbox" id="set_pair_strips"> พิมพ์คู่บน 4×6 แล้วตัด</span></label>
+        </div>
+        <h2>ออนไลน์</h2>
+        <div class="line">
+          <label class="field">Apps Script Web app URL<input id="set_script_url" size="50"></label>
+          <label class="field">API Key<input id="set_script_key" type="password" size="30"></label>
+          <label class="field">ที่อยู่หน้าดาวน์โหลด (GitHub Pages)<input id="set_guest_url" size="40" placeholder="https://ชื่อ.github.io/repo/"></label>
+          <label class="field">Admin ออนไลน์<span><input type="checkbox" id="set_remote_admin"> เปิดใช้</span></label>
+        </div>
+        <button class="gold" id="settingsSave">บันทึก</button>
+      </div>
+      <div class="card"><h2>รหัสผ่าน Admin ออนไลน์</h2>
+        <div class="line"><input id="onlinePass" type="password" minlength="10" placeholder="อย่างน้อย 10 ตัว" autocomplete="new-password"><button id="onlineSave">ตั้งรหัส</button></div></div>
+    </section>
+  </main>
+</div>
+<dialog id="dialog"><div id="dialogBody"></div><button class="alt" id="dialogClose">ปิด</button></dialog>
+<script src="config.js"></script>
+<script>window.PHOTOBOOTH_REMOTE = window.PHOTOBOOTH;</script>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>รูปของฉัน | RSBS Photobooth</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+  body { margin: 0; font-family: "IBM Plex Sans Thai", system-ui, sans-serif; background: #121214; color: #F4F2ED; }
+  main { max-width: 440px; margin: auto; padding: 28px 20px; display: flex; flex-direction: column; gap: 16px; }
+  [hidden] { display: none !important; }
+  .brand { letter-spacing: 4px; font-size: 13px; color: #D4AF6A; font-weight: 600; }
+  h1 { margin: 0; font-size: 30px; }
+  form { display: flex; flex-direction: column; gap: 12px; }
+  label { font-size: 15px; color: #A8A6A0; }
+  input { height: 58px; box-sizing: border-box; width: 100%; padding: 0 18px; border: 1px solid #55555C; border-radius: 14px; background: #232327; color: #F4F2ED; font: inherit; font-size: 22px; }
+  button, a.btn { min-height: 52px; border: 0; border-radius: 26px; background: #D4AF6A; color: #121214; font: inherit; font-weight: 600; font-size: 17px; text-decoration: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .ghost { background: transparent !important; border: 1px solid #55555C !important; color: #F4F2ED !important; }
+  img { width: 100%; border-radius: 12px; background: #232327; min-height: 80px; }
+  .small { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .item { display: flex; flex-direction: column; gap: 8px; }
+  #msg { min-height: 1.4em; color: #FF9B91; margin: 0; }
+  .mute { color: #A8A6A0; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="brand">RSBS PHOTOBOOTH</span>
+  <h1 id="title">ค้นหารูปของคุณ</h1>
+  <form id="form">
+    <label for="code">รหัส 5 หลัก (ต่อจาก RSBS-)</label>
+    <input id="code" inputmode="numeric" maxlength="5" pattern="\d{5}" placeholder="00000" required>
+    <label for="pin">PIN 4 หลัก</label>
+    <input id="pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" required>
+    <button id="go">ดูรูปของฉัน</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <div class="item" id="main"></div>
+  <div class="small" id="others"></div>
+  <button class="ghost" id="all" hidden>ดาวน์โหลดทั้งหมด</button>
+  <span class="mute">ดาวน์โหลดได้ภายใน 7 วันหลังถ่าย กรุณาอย่าส่ง QR หรือ PIN ให้ผู้อื่น · ลืม PIN ติดต่อผู้ดูแลหน้างาน</span>
+</main>
+<script src="config.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const links = [];
+
+async function call(payload) {
+  if (!window.PHOTOBOOTH.API_URL) throw new Error("ยังไม่ได้ตั้งค่า API_URL ใน config.js");
+  let data;
+  try {
+    const res = await fetch(window.PHOTOBOOTH.API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+    data = await res.json();
+  } catch (e) { throw new Error("เชื่อมต่อไม่ได้ กรุณาลองใหม่"); }
+  if (!data.ok) throw new Error(data.error);
+  return data;
+}
+
+async function lookup(query) {
+  $("msg").textContent = "กำลังค้นหา…";
+  $("go").disabled = true;
+  links.length = 0;
+  $("main").replaceChildren();
+  $("others").replaceChildren();
+  try {
+    const data = await call({ action: "lookup", ...query });
+    $("form").hidden = true;
+    $("title").textContent = data.event;
+    $("msg").textContent = data.photos.length ? "กำลังโหลดรูป…" : "กำลังเตรียมรูป กรุณาเปิดใหม่อีกครั้งในอีกสักครู่";
+    const order = { composite: 0, photo: 1, gif: 2, shot: 3 };
+    data.photos.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
+    // สร้างช่องตามลำดับก่อน แล้วโหลดทีละรูป
+    const slots = data.photos.map((p, i) => {
+      const box = document.createElement("div");
+      box.className = "item";
+      (i === 0 ? $("main") : $("others")).append(box);
+      return box;
+    });
+    for (let i = 0; i < data.photos.length; i++) {
+      const p = data.photos[i];
+      const file = await call({ action: "file", token: data.token, id: p.id });
+      const blob = new Blob([Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))], { type: file.mime });
+      const url = URL.createObjectURL(blob);
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = data.code;
+      const a = document.createElement("a");
+      a.className = i === 0 ? "btn" : "btn ghost";
+      a.href = url;
+      a.download = `${data.code}-${p.name}`;
+      a.textContent = i === 0 ? "ดาวน์โหลดภาพนี้" : "ดาวน์โหลด";
+      links.push(a);
+      slots[i].append(img, a);
+    }
+    if (data.photos.length) {
+      const days = Math.max(1, Math.ceil((Math.min(...data.photos.map((p) => p.expiresAt)) - Date.now()) / 86400000));
+      $("msg").textContent = "";
+      $("title").textContent = data.event;
+      $("title").append(document.createElement("br"), Object.assign(document.createElement("span"), { className: "mute", textContent: `${data.code} · ดาวน์โหลดได้อีก ${days} วัน` }));
+    }
+    $("all").hidden = links.length < 2;
+  } catch (e) {
+    $("msg").textContent = e.message;
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+$("all").onclick = async () => { for (const a of links) { a.click(); await new Promise((r) => setTimeout(r, 600)); } };
+$("form").onsubmit = (e) => { e.preventDefault(); lookup({ code: "RSBS-" + $("code").value, pin: $("pin").value }); };
+const token = new URLSearchParams(location.search).get("t");
+if (token) lookup({ token });
+</script>
+</body>
+</html>
